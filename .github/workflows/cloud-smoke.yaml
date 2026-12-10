@@ -1,0 +1,35 @@
+name: Cloud scheduler smoke
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  named-scheduler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install kind and kubectl
+        run: |
+          GOBIN="$RUNNER_TEMP/atlas-bin" go install sigs.k8s.io/kind@v0.31.0
+          curl -fsSLO https://dl.k8s.io/release/v1.35.0/bin/linux/amd64/kubectl
+          curl -fsSLO https://dl.k8s.io/release/v1.35.0/bin/linux/amd64/kubectl.sha256
+          expected="$(cat kubectl.sha256)"
+          printf '%s  kubectl\n' "$expected" | sha256sum --check
+          install -m 0755 kubectl "$RUNNER_TEMP/atlas-bin/kubectl"
+          echo "$RUNNER_TEMP/atlas-bin" >> "$GITHUB_PATH"
+      - name: Lint templates and smoke script
+        run: make lint
+      - name: Start kind
+        run: make kind-up
+      - name: Verify both scheduler profiles
+        run: make smoke
+      - name: Shut down kind
+        if: always()
+        run: make kind-down

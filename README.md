@@ -2,7 +2,7 @@
 
 Atlas is a Kubernetes Scheduling Framework project for placing whole NVIDIA GPU workloads on heterogeneous clusters. It asks whether topology-aware placement can leave enough capacity for larger jobs while keeping scheduling overhead within a fixed budget.
 
-**Status** · Phase 0 scaffold. The design and repository layout are available. The scheduler binary, Helm chart, cloud smoke test, and benchmark results are pending.
+**Status** · Phase 0 scaffold. The upstream baseline chart and cloud smoke workflow are available. Cloud validation, the custom scheduler binary, and benchmark results are pending.
 
 ## Architecture
 
@@ -28,6 +28,19 @@ The kubelet and NVIDIA device plugin own GPU allocation. Atlas evaluates node-le
 | Scheduling attempt latency | p95 at or below 100 ms at 100 nodes with a 4 vCPU scheduler budget | Pending |
 
 Comparisons use matched workload arrivals, seeds, runtimes, and resource budgets. Reports will include binding throughput, queue delay, completed jobs, and the cost of each policy change alongside the headline metrics. Simulated GPU allocation and hardware measurements will be reported with their respective environments. See the [measurement contract](docs/design.md#7-measurement-contract) and [benchmark protocol](docs/design.md#14-benchmark-execution-and-release-evidence).
+
+## Run the upstream baseline in a cloud workspace
+
+Use Docker with cgroup v2, kind v0.31.0, kubectl v1.35.0, and Helm 3. The smoke test targets an isolated kind cluster and checks that both the `atlas` and `default-scheduler` profiles bind a test pod. The chart supports overriding the scheduler image with a digest through `image.digest`. This baseline uses the matching upstream scheduler image tag.
+
+```sh
+make lint
+make kind-up
+make smoke
+make kind-down
+```
+
+Run `make kind-down` after a smoke failure as well. The smoke script prints scheduler logs and Kubernetes events on failure.
 
 ## Project documentation
 
