@@ -9,4 +9,4 @@ Read [the design](docs/design.md) and [the implementation plan](docs/implementat
 - For hard topology requirements, reject stale, unverified, unknown, or wrong-node-UID inventory. Treat unavailable optional topology neutrally. Keep API calls off the scheduling hot path.
 - Keep incomplete plugins out of runnable profiles. Defer gang, fairness, and performance claims to their documented gates. Use measured results only.
 - Phase 0 must implement and verify `make lint test race build generate`, Helm lint, and `make kind-up smoke kind-down` in the cloud. Keep `make bench` explicitly unimplemented until the benchmark harness exists.
-- The current Git checkout has existing deletions from an unrelated project. Preserve that state and use an Atlas repository or branch explicitly prepared for Atlas before adding CI or publishing any changes.
+- Keep Atlas changes on focused branches. Check the configured Git remote and intended target branch before publishing.
