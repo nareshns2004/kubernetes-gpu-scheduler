@@ -1,11 +1,11 @@
 # Atlas implementation plan
 
-The local checkout contains the directory scaffold and planning documents. [Design](design.md) is the engineering specification. No builds, clusters, or benchmark runs are part of the local scaffold.
+The repository includes the planning documents, upstream baseline Helm chart, topology CRD draft, and a cloud smoke workflow. [Design](design.md) is the engineering specification. Run cluster and benchmark validation in the cloud.
 
 ## Prepare the cloud workspace
 
-1. Put the Atlas sources in a dedicated cloud checkout on an Atlas branch or in an Atlas repository. The local Git index and remote belong to an older traffic-shaper project and already show tracked deletions. Review the destination before publishing.
-2. Add Atlas root files including `README.md`, `LICENSE` (Apache-2.0 subject to dependency review), `Makefile`, `go.mod`, and `go.sum`. The legacy `.gitignore` excludes `*.mod`, so add an exception for `/go.mod` in the Atlas checkout.
+1. Use the Atlas repository in the cloud. The smoke workflow provisions a two-node kind cluster and checks both scheduler profiles.
+2. Add `go.mod` and `go.sum` for the custom scheduler wrapper and verify dependency licensing. The legacy `.gitignore` excludes `*.mod`, so add an exception for `/go.mod` in the Atlas checkout.
 3. Confirm the Kubernetes minor, exact patch, Go toolchain, and matching kind release. Kubernetes 1.35 with Go 1.25 is a candidate line. Verify upstream support timing, exact module directives, and the kind image digest at implementation time. Pin the matching staging modules to the selected Kubernetes patch and record the resolved dependencies. [Kubernetes release support](https://kubernetes.io/releases/), [kind releases](https://github.com/kubernetes-sigs/kind/releases).
 
 ## Phase 0 deliverables
@@ -37,3 +37,14 @@ The Phase 0 gate requires a clean cloud checkout with a resolved and pinned depe
 Phase 2 adds pure scoring, deterministic replay and fragmentation comparisons. Phase 3 adds bounded gang admission and cleanup. Phase 4 adds fairness and scale experiments. Phase 5 covers operational release checks and optional funded GPU validation. Follow the thresholds and experiment methodology in the design.
 
 Use [the benchmark and release protocol](design.md#14-benchmark-execution-and-release-evidence) to plan the MVP evidence package. Freeze the comparison matrix and workload seeds before the first comparative run.
+
+
+## Feature backlog after the baseline
+
+| Feature | Implementation boundary | Acceptance evidence |
+| --- | --- | --- |
+| Trusted topology | Reconcile node UID and observed capabilities to CRD status. Keep a bounded, informer-backed snapshot in the scheduler. | Stale data and replaced nodes fail hard constraints. Status writes are limited to the controller identity. |
+| Placement decisions | Parse GPU workload requirements once per attempt. Score feasible GPU nodes by packing, fabric and scarcity. | Deterministic replay matches the live adapter on fixed fixtures. Compare default, MostAllocated and Atlas across paired seeds. |
+| Decision visibility | Publish bounded metrics for inventory age and scheduling outcomes. Include sampled score components in debug logs. | Operators can distinguish cold caches, infeasible GPU shapes, and binding errors from the dashboard and events. |
+| Multi-pod admission | Add Reserve and Permit with bounded waits and workload ownership validation. | Timeout, partial bind, pod deletion and leader restart cases leave no leaked assumptions. |
+| Tenant fairness | Add group-level quotas and aging after gang recovery is reliable. | Report normalized GPU-seconds, longest feasible wait, throughput and infeasible workloads separately. |
