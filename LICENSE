@@ -1,9 +1,0 @@
-This repository is dual-licensed by directory. Each source file carries an
-SPDX-License-Identifier header, which is authoritative.
-
-  kernel/, ebpf/       GPL-2.0   (LICENSES/GPL-2.0)
-                       Required for MODULE_LICENSE("GPL") and GPL-only BPF helpers.
-  userspace/, ai/,     MIT       (LICENSES/MIT)
-  tests/, scripts/
-
-Copyright (c) 2026 Naresh Kumar
