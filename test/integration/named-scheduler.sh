@@ -17,7 +17,10 @@ cleanup() {
   status=$?
   trap - EXIT
   if (( status != 0 )); then
-    kubectl -n "$namespace" get pods,leases,events -o wide || true
+    kubectl -n "$namespace" get pods,deployments -o wide || true
+    kubectl -n "$namespace" get lease smoke-atlas -o yaml || true
+    kubectl -n "$namespace" get events --sort-by=.metadata.creationTimestamp || true
+    kubectl -n "$namespace" describe pods || true
     kubectl -n "$namespace" logs deployment/smoke-atlas --all-containers || true
   fi
   helm -n "$namespace" uninstall smoke --ignore-not-found --timeout 60s || true
@@ -29,6 +32,9 @@ trap cleanup EXIT
 
 helm upgrade --install smoke deploy/helm/atlas \
   --namespace "$namespace" --wait --timeout 120s
+
+kubectl -n "$namespace" wait lease/smoke-atlas \
+  --for=jsonpath='{.spec.holderIdentity}' --timeout=60s
 
 for scheduler in atlas default-scheduler; do
   kubectl -n "$namespace" apply -f - <<YAML
@@ -50,10 +56,9 @@ YAML
   test -n "$node"
   pod_uid="$(kubectl -n "$namespace" get "pod/smoke-$scheduler" -o jsonpath='{.metadata.uid}')"
   for (( attempt=1; attempt<=15; attempt++ )); do
-    reporters="$(kubectl -n "$namespace" get events.events.k8s.io \
-      --field-selector "regarding.uid=$pod_uid,reason=Scheduled" \
-      -o jsonpath='{range .items[*]}{.reportingController}{"\n"}{end}')"
-    if grep -Fxq "$scheduler" <<<"$reporters"; then
+    events="$(kubectl -n "$namespace" get events.events.k8s.io \
+      -o jsonpath='{range .items[*]}{.regarding.uid}{"\t"}{.reason}{"\t"}{.reportingController}{"\n"}{end}')"
+    if grep -Fxq "$pod_uid"$'\tScheduled\t'"$scheduler" <<<"$events"; then
       break
     fi
     if (( attempt == 15 )); then

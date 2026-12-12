@@ -10,14 +10,29 @@ Workloads opt in with `schedulerName: atlas` and request GPUs through `nvidia.co
 
 The kubelet and NVIDIA device plugin own GPU allocation. Atlas evaluates node-level capabilities. Missing or stale inventory fails a hard topology requirement. Gang admission and tenant fairness follow the placement MVP.
 
-## Milestones
+## Roadmap
 
-| Phase | Deliverable | Exit evidence |
-| --- | --- | --- |
-| 0 | Upstream scheduler baseline, pinned dependencies, API drafts, Helm and CI | An ordinary pod binds via the named scheduler in kind |
-| 1 | Inventory controller and topology filter | Fresh, stale, and unknown inventory tests and a GPU-requesting pod bound in kind using mocked resources |
-| 2 | Fragmentation-aware scoring and deterministic replay | Paired benchmarks against upstream defaults and MostAllocated, with raw data and an analysis of trade-offs |
-| 3–5 | Gang admission, fairness, scale tests, and release validation | Timeout and partial-bind recovery, fairness and latency evidence, install and rollback instructions, and optional hardware validation |
+| Phase | Features | Status | Exit evidence |
+| --- | --- | --- | --- |
+| 0 · Upstream baseline | Named scheduler, pinned Go and Kubernetes dependencies, draft topology API, Helm chart and cloud CI | Scaffold in place. Wrapper, dependency pins and cloud verification pending. | Both scheduler paths bind in kind. Lint, tests, race checks, build and schema generation pass in the cloud. |
+| 1 · Topology inventory and filtering | Trusted inventory controller, informer cache, hard GPU model and fabric constraints | Planned | Reject stale, unknown and wrong-node-UID inventory. Bind a mocked GPU workload in kind and compare with upstream scheduling. |
+| 2 · Placement scoring | Packing, fabric preference, model scarcity and deterministic replay | Planned | Publish paired fragmentation and latency results against upstream defaults and MostAllocated. |
+| 3 · Gang admission | Bounded Reserve and Permit, workload membership and partial-bind reconciliation | Planned | Verify reservation cleanup after timeout, cancellation, failed binds and leader restart. |
+| 4 · Fairness and scale | Tenant quotas and aging, bounded metrics, fault injection and scale harness | Planned | Report normalized GPU-seconds, maximum feasible wait, throughput and scheduling latency. |
+| 5 · Release validation | Helm install and rollback, security review, reproducible demo and optional real-GPU validation | Planned | Reproduce the release checks and publish the report, demo and any measured hardware results. |
+
+Record inputs, decisions, and verification results in the [phase tracker](docs/phase-tracker.md). Review the exit evidence and approve the next phase before beginning its implementation.
+
+## Repository scaffold
+
+| Paths | What is in place |
+| --- | --- |
+| `cmd/`, `internal/` | Scheduler and controller entry-point directories and ownership notes for inventory, scheduler adapters, policy, gang admission, queues and metrics. |
+| `api/v1alpha1/`, `config/` | API contract notes, draft GPUNodeTopology CRD and a sample resource. |
+| `deploy/helm/atlas/`, `hack/`, `.github/workflows/` | Upstream baseline chart, kind configuration and cloud smoke workflow. |
+| `test/`, `benchmarks/`, `docs/` | Named-scheduler smoke script, future test scenarios, benchmark directories, ADR drafts and records to fill in. |
+
+The directory scaffold covers all six phases. The Go entry points, `go.mod`, `go.sum`, generated API code and full Go CI checks are pending Phase 0 work. Later phases have documented locations for their source, tests and data.
 
 ## Benchmark targets
 
@@ -40,12 +55,14 @@ make smoke
 make kind-down
 ```
 
-Run `make kind-down` after a smoke failure as well. The smoke script prints scheduler logs and Kubernetes events on failure.
+The smoke test waits for Atlas to acquire its Lease, then checks that each pod is bound and that its scheduling event identifies the expected scheduler. On failure it prints the Lease, pod details, namespace events, and scheduler logs. Run `make kind-down` after a smoke failure as well.
 
 ## Project documentation
 
 - [Engineering charter](docs/design.md) covers the workload contract, algorithms, architecture, invariants, and risks.
 - [Cloud implementation plan](docs/implementation-plan.md) covers the Phase 0 gate and Phase 1 acceptance checklist.
+- [Phase tracker](docs/phase-tracker.md) gives each phase a place to record inputs, approvals, and exit evidence.
+- [Benchmark scaffold](benchmarks/README.md) maps out fixtures, replay, analysis, and scale testing. Use the [run record template](docs/benchmarks/run-template.md) to record measurements.
 - [Architecture decision drafts](docs/adr/README.md) track the choices and open questions for each phase.
 - [Operational runbook draft](docs/runbook.md) outlines readiness, diagnostics, and rollback.
 - [Contributing](CONTRIBUTING.md) explains how to propose changes and document evidence.
