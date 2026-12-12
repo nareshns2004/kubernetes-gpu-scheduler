@@ -1,0 +1,6 @@
+apiVersion: atlas.io/v1alpha1
+kind: GPUNodeTopology
+metadata:
+  name: example-gpu-node
+spec:
+  nodeName: example-gpu-node

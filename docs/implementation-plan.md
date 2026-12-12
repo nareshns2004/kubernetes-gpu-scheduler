@@ -39,12 +39,13 @@ Phase 2 adds pure scoring, deterministic replay and fragmentation comparisons. P
 Use [the benchmark and release protocol](design.md#14-benchmark-execution-and-release-evidence) to plan the MVP evidence package. Freeze the comparison matrix and workload seeds before the first comparative run.
 
 
-## Feature backlog after the baseline
+## Implementation order after the baseline
 
-| Feature | Implementation boundary | Acceptance evidence |
+| Order | Feature and code boundary | Acceptance evidence |
 | --- | --- | --- |
-| Trusted topology | Reconcile node UID and observed capabilities to CRD status. Keep a bounded, informer-backed snapshot in the scheduler. | Stale data and replaced nodes fail hard constraints. Status writes are limited to the controller identity. |
-| Placement decisions | Parse GPU workload requirements once per attempt. Score feasible GPU nodes by packing, fabric and scarcity. | Deterministic replay matches the live adapter on fixed fixtures. Compare default, MostAllocated and Atlas across paired seeds. |
-| Decision visibility | Publish bounded metrics for inventory age and scheduling outcomes. Include sampled score components in debug logs. | Operators can distinguish cold caches, infeasible GPU shapes, and binding errors from the dashboard and events. |
-| Multi-pod admission | Add Reserve and Permit with bounded waits and workload ownership validation. | Timeout, partial bind, pod deletion and leader restart cases leave no leaked assumptions. |
-| Tenant fairness | Add group-level quotas and aging after gang recovery is reliable. | Report normalized GPU-seconds, longest feasible wait, throughput and infeasible workloads separately. |
+| 1a | Choose a trusted discovery source and define its authorization in an ADR. Add the topology API and controller under `api/v1alpha1`, `cmd/topology-controller`, and `internal/inventory`. Write capability observations to CRD status with the observed node UID and timestamp. | Reconciliation tests cover node deletion, same-name replacement and status update conflicts. Verify that only the controller's service account can update topology status among the Atlas service accounts. |
+| 1b | Build the informer-backed topology reader and the Atlas PreFilter and Filter in `internal/scheduler`. Parse hard requirements once per scheduling attempt. Require cache sync and fail hard requirements on missing, stale, unverified or wrong-UID observations. Enable the plugin in the Atlas profile after the framework tests pass. | Exercise the real Filter with fresh, stale, unknown and replaced inventory. Verify that upstream capacity, taint, affinity and volume checks still apply. Bind a GPU-requesting pod in kind with mocked extended resources and run an equivalent upstream baseline workload. |
+| 2 | Implement packing, fabric and scarcity scoring in `internal/policy` with a framework adapter and deterministic replay. Read GPU requests and allocatable capacity from the scheduler cache, including assumed pods. | Check score bounds and deterministic replay. Compare default, MostAllocated and Atlas on paired seeds and publish raw fragmentation results. |
+| 3 | Add bounded Reserve and Permit coordination and workload reconciliation after placement passes its gate. Validate workload membership and ownership. | Test timeout, partial bind, pod deletion and leader restart. Check that every released member clears its reservation. |
+| 4 | Add group admission quotas and aging, bounded metrics, failure injection and scale tests. | Report normalized GPU-seconds, maximum feasible wait, throughput and infeasible workloads separately. Publish scale settings and raw measurements. |
+| 5 | Validate Helm installation and rollback, review security, and assemble release evidence. Run hardware validation if funded. | Reproduce the demo and release checks from a clean checkout. Record hardware coverage and any pending measurements. |
