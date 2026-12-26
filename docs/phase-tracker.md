@@ -19,3 +19,19 @@ Use this worksheet to record decisions, inputs, and evidence as each phase is ap
 - Exact commands and exit statuses — Pending
 - Logs, raw data and report links — Pending
 - Open issues and gate decision — Pending
+
+## Phase 0 implementation record
+
+The wrapper targets Kubernetes v1.35.0 to match the existing kind node and
+upstream chart. Its upstream go.mod declares Go 1.25.0. Atlas replaces the
+upstream local staging references with v0.35.0 modules. These are candidate
+pins pending cloud resolution. The workflow retains the resolved module pair
+for review. Commit the reviewed files and enforce a clean module diff before
+closing this gate. Image digest verification, license and vulnerability review,
+and cloud bind evidence remain open.
+
+Offline checks passed with exit 0 for `make generate`, `python3 hack/check-contract.py`,
+`gofmt -l api cmd internal`, both integration scripts under `bash -n`, and
+`git diff --check`. The local toolchain is Go 1.18.1 and Helm is absent.
+No cloud jobs were dispatched. The next gated phase covers trusted discovery,
+cache freshness, node UID replacement and a mocked GPU bind.

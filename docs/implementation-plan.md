@@ -5,7 +5,7 @@ The repository includes the planning documents, upstream baseline Helm chart, to
 ## Prepare the cloud workspace
 
 1. Use the Atlas repository in the cloud. The smoke workflow provisions a two-node kind cluster and checks both scheduler profiles.
-2. Add `go.mod` and `go.sum` for the custom scheduler wrapper and verify dependency licensing. The legacy `.gitignore` excludes `*.mod`, so add an exception for `/go.mod` in the Atlas checkout.
+2. Run `make deps`, review the resolved module graph and licenses, then commit go.mod and go.sum.
 3. Confirm the Kubernetes minor, exact patch, Go toolchain, and matching kind release. Kubernetes 1.35 with Go 1.25 is a candidate line. Verify upstream support timing, exact module directives, and the kind image digest at implementation time. Pin the matching staging modules to the selected Kubernetes patch and record the resolved dependencies. [Kubernetes release support](https://kubernetes.io/releases/), [kind releases](https://github.com/kubernetes-sigs/kind/releases).
 
 ## Phase 0 deliverables
