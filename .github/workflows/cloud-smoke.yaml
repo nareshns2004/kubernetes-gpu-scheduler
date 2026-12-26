@@ -12,9 +12,28 @@ permissions:
 jobs:
   named-scheduler:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: go.mod
+      - name: Check generated API and resolve modules
+        run: |
+          make generate
+          git diff --exit-code -- api config
+          make deps
+          git diff -- go.mod
+      - name: Retain resolved module files for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-resolved-modules
+          path: |
+            go.mod
+            go.sum
+      - name: Test scheduler and API
+        run: make test race
       - name: Install kind and kubectl
         run: |
           GOBIN="$RUNNER_TEMP/atlas-bin" go install sigs.k8s.io/kind@v0.31.0
@@ -28,8 +47,12 @@ jobs:
         run: make lint
       - name: Start kind
         run: make kind-up
+      - name: Exercise CRD validation and status isolation
+        run: bash test/integration/schema.sh
       - name: Verify both scheduler profiles
         run: make smoke
+      - name: Repeat against the Atlas binary
+        run: make smoke-wrapper
       - name: Shut down kind
         if: always()
         run: make kind-down

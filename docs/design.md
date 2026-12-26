@@ -1,7 +1,7 @@
 # Atlas: Kubernetes GPU Scheduler
 Engineering charter and implementation specification | v0.2 | Planning and repository scaffold
 
-Atlas investigates whether a Kubernetes Scheduling Framework plugin can preserve capacity for larger whole-GPU jobs on heterogeneous clusters while keeping scheduling overhead within a fixed budget. The MVP delivers trusted node-level inventory, a topology filter, fragmentation-aware scoring, and a reproducible comparison with upstream scheduling. The repository currently contains planning and structure. Benchmark results and cloud validation are pending.
+Atlas investigates whether a Kubernetes Scheduling Framework plugin can preserve capacity for larger whole-GPU jobs on heterogeneous clusters while keeping scheduling overhead within a fixed budget. The MVP delivers trusted node-level inventory, a topology filter, fragmentation-aware scoring, and a reproducible comparison with upstream scheduling. The Phase 0 wrapper and API contract are under development. Benchmark results and cloud validation are pending.
 
 ## 1. Mission and success criteria
 Build an independently deployable Kubernetes Scheduling Framework plugin suite that improves whole-GPU workload placement under heterogeneous capacity and distributed-job demand. The primary research question is whether topology-aware, fragmentation-aware placement improves job completion and usable capacity without unacceptable scheduling overhead or starvation. Target users are AI platform operators running training and inference on shared clusters. The hiring signal is a defensible design, working code, failure tests and reproducible evidence—not a claim of production deployment.

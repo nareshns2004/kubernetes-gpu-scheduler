@@ -20,3 +20,5 @@ __pycache__/
 
 # Private planning notes: never publish
 *Master Booklet*.pdf
+
+/bin/

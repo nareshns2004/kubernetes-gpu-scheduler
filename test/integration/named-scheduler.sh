@@ -30,8 +30,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
+image_args=()
+if [[ "${ATLAS_WRAPPER:-0}" == 1 ]]; then
+  image_args=(--set image.repository=atlas-scheduler --set image.tag=smoke --set image.pullPolicy=Never)
+fi
+
 helm upgrade --install smoke deploy/helm/atlas \
-  --namespace "$namespace" --wait --timeout 120s
+  "${image_args[@]}" --namespace "$namespace" --wait --timeout 120s
 
 kubectl -n "$namespace" wait lease/smoke-atlas \
   --for=jsonpath='{.spec.holderIdentity}' --timeout=60s
@@ -69,3 +74,26 @@ YAML
   done
   printf '%s bound smoke pod to %s\n' "$scheduler" "$node"
 done
+
+# No GPU plugin is installed. An upstream resource rejection proves that the
+# profile is running and that a GPU request cannot slip through on a CPU node.
+kubectl -n "$namespace" create -f - <<'YAML'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unavailable-gpu
+spec:
+  schedulerName: atlas
+  containers:
+    - name: pause
+      image: registry.k8s.io/pause:3.10
+      resources:
+        limits:
+          nvidia.com/gpu: 1
+YAML
+kubectl -n "$namespace" wait pod/unavailable-gpu \
+  --for='jsonpath={.status.conditions[?(@.type=="PodScheduled")].reason}=Unschedulable' --timeout=90s
+message="$(kubectl -n "$namespace" get pod/unavailable-gpu \
+  -o jsonpath='{.status.conditions[?(@.type=="PodScheduled")].message}')"
+grep -F 'Insufficient nvidia.com/gpu' <<<"$message"
+test -z "$(kubectl -n "$namespace" get pod/unavailable-gpu -o jsonpath='{.spec.nodeName}')"

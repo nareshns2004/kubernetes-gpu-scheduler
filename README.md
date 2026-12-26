@@ -2,7 +2,33 @@
 
 Atlas is a Kubernetes Scheduling Framework project for placing whole NVIDIA GPU workloads on heterogeneous clusters. It asks whether topology-aware placement can leave enough capacity for larger jobs while keeping scheduling overhead within a fixed budget.
 
-**Status** · Phase 0 scaffold. The upstream baseline chart and cloud smoke workflow are available. Cloud validation, the custom scheduler binary, and benchmark results are pending.
+**Current milestone · Phase 0 — Upstream baseline**
+
+The scheduler wrapper and Helm chart are in place. Cloud builds and kind tests are pending. GPU topology filtering and scoring remain disabled.
+
+[Milestones](#milestones) · [Phase 0 checklist](#phase-0-checklist) · [Benchmark targets](#benchmark-targets) · [Getting started](#run-the-upstream-baseline-in-a-cloud-workspace)
+
+## Milestones
+
+| Milestone | Status | Completion criteria |
+| --- | --- | --- |
+| **0 · Upstream baseline** | 🟡 **In progress** | Verify the build and both scheduler profiles in kind. |
+| 1 · Topology filtering | ⚪ Planned | Reject stale or mismatched inventory and place a simulated GPU workload. |
+| 2 · Placement scoring | ⚪ Planned | Compare fragmentation and latency against upstream defaults and MostAllocated using identical traces. |
+| 3 · Gang admission | ⚪ Planned | Recover reservations after timeouts, cancellations, failed binds and leader restarts. |
+| 4 · Fairness and scale | ⚪ Planned | Measure tenant GPU usage, wait times, throughput and scheduling latency under load. |
+| 5 · Release validation | ⚪ Planned | Verify installation and rollback, complete the security review and publish a reproducible demo. |
+
+The **placement MVP** covers Phases 0–2. The [phase tracker](docs/phase-tracker.md) records the evidence required for each milestone and the [implementation plan](docs/implementation-plan.md) describes the work.
+
+### Phase 0 checklist
+
+- [x] Add the [Go scheduler wrapper](cmd/atlas-scheduler/main.go) and [Helm chart](deploy/helm/atlas).
+- [x] Generate the [topology API](api/v1alpha1) and verify schema consistency offline.
+- [x] Add [integration tests](test/integration) and the [cloud workflow](.github/workflows/cloud-smoke.yaml).
+- [ ] Review and commit the resolved Go dependencies and verify the scheduler image digest.
+- [ ] Pass cloud lint, unit tests, race checks, build and schema regeneration.
+- [ ] Verify both scheduler profiles, GPU rejection and API validation in kind.
 
 ## Architecture
 
@@ -10,29 +36,17 @@ Workloads opt in with `schedulerName: atlas` and request GPUs through `nvidia.co
 
 The kubelet and NVIDIA device plugin own GPU allocation. Atlas evaluates node-level capabilities. Missing or stale inventory fails a hard topology requirement. Gang admission and tenant fairness follow the placement MVP.
 
-## Roadmap
+## Baseline test coverage
 
-| Phase | Features | Status | Exit evidence |
-| --- | --- | --- | --- |
-| 0 · Upstream baseline | Named scheduler, pinned Go and Kubernetes dependencies, draft topology API, Helm chart and cloud CI | Scaffold in place. Wrapper, dependency pins and cloud verification pending. | Both scheduler paths bind in kind. Lint, tests, race checks, build and schema generation pass in the cloud. |
-| 1 · Topology inventory and filtering | Trusted inventory controller, informer cache, hard GPU model and fabric constraints | Planned | Reject stale, unknown and wrong-node-UID inventory. Bind a mocked GPU workload in kind and compare with upstream scheduling. |
-| 2 · Placement scoring | Packing, fabric preference, model scarcity and deterministic replay | Planned | Publish paired fragmentation and latency results against upstream defaults and MostAllocated. |
-| 3 · Gang admission | Bounded Reserve and Permit, workload membership and partial-bind reconciliation | Planned | Verify reservation cleanup after timeout, cancellation, failed binds and leader restart. |
-| 4 · Fairness and scale | Tenant quotas and aging, bounded metrics, fault injection and scale harness | Planned | Report normalized GPU-seconds, maximum feasible wait, throughput and scheduling latency. |
-| 5 · Release validation | Helm install and rollback, security review, reproducible demo and optional real-GPU validation | Planned | Reproduce the release checks and publish the report, demo and any measured hardware results. |
-
-Record inputs, decisions, and verification results in the [phase tracker](docs/phase-tracker.md). Review the exit evidence and approve the next phase before beginning its implementation.
-
-## Repository scaffold
-
-| Paths | What is in place |
+| Check | Evidence |
 | --- | --- |
-| `cmd/`, `internal/` | Scheduler and controller entry-point directories and ownership notes for inventory, scheduler adapters, policy, gang admission, queues and metrics. |
-| `api/v1alpha1/`, `config/` | API contract notes, draft GPUNodeTopology CRD and a sample resource. |
-| `deploy/helm/atlas/`, `hack/`, `.github/workflows/` | Upstream baseline chart, kind configuration and cloud smoke workflow. |
-| `test/`, `benchmarks/`, `docs/` | Named-scheduler smoke script, future test scenarios, benchmark directories, ADR drafts and records to fill in. |
+| Scheduler isolation | Bind one pod per profile and match the Scheduled event to both the pod UID and reporting scheduler. |
+| GPU feasibility | On CPU-only kind, require an unbound Atlas pod with an explicit insufficient GPU diagnosis. |
+| API ownership | Verify that ordinary writes discard status and the status endpoint accepts a valid inventory update. |
+| Inventory integrity | Reject node renames, duplicate model keys and nonpositive GPU counts at the API server. |
+| Wrapper parity | Repeat the scheduling cases with the upstream image and a locally built Atlas image on the same cluster. |
 
-The directory scaffold covers all six phases. The Go entry points, `go.mod`, `go.sum`, generated API code and full Go CI checks are pending Phase 0 work. Later phases have documented locations for their source, tests and data.
+The [API schema](api/v1alpha1/topology.json) drives the Go wire types and cluster-scoped CRD. Run `make generate` after editing it. For an offline consistency check with Python 3, PyYAML and gofmt, run `python3 hack/check-contract.py`. The generated structs support JSON round trips. Typed clients and reconciliation belong to Phase 1.
 
 ## Benchmark targets
 
@@ -46,14 +60,20 @@ Comparisons use matched workload arrivals, seeds, runtimes, and resource budgets
 
 ## Run the upstream baseline in a cloud workspace
 
-Use Docker with cgroup v2, kind v0.31.0, kubectl v1.35.0, and Helm 3. The smoke test targets an isolated kind cluster and checks that both the `atlas` and `default-scheduler` profiles bind a test pod. The chart supports overriding the scheduler image with a digest through `image.digest`. This baseline uses the matching upstream scheduler image tag.
+Use Go 1.25.x, Python 3, Docker with cgroup v2, kind v0.31.0, kubectl v1.35.0, and Helm 3. The smoke test targets an isolated kind cluster and checks that both the `atlas` and `default-scheduler` profiles bind a test pod. The chart supports overriding the scheduler image with a digest through `image.digest`. This baseline uses the matching upstream scheduler image tag.
 
 ```sh
-make lint
+set -e
+make deps
+make generate lint test race build
 make kind-up
+trap 'make kind-down' EXIT
+bash test/integration/schema.sh
 make smoke
-make kind-down
+make smoke-wrapper
 ```
+
+Use a fresh disposable cluster. The schema test creates cluster-scoped resources that persist until teardown. Review the resolved go.mod and go.sum from the CI artifact before accepting the dependency graph.
 
 The smoke test waits for Atlas to acquire its Lease, then checks that each pod is bound and that its scheduling event identifies the expected scheduler. On failure it prints the Lease, pod details, namespace events, and scheduler logs. Run `make kind-down` after a smoke failure as well.
 
